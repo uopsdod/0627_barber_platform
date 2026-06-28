@@ -21,8 +21,8 @@ This repo is structured like a **course playbook**: the `.claude/skills/` folder
 
 ## Roles
 
-`buyer` · `shop` · `admin` — a `role` flag on the `profiles` table (default `buyer`).
-- The sign-up page has a **Customer ↔ Shop tab** at sign-up (Customer → `buyer`, Shop → `shop`).
+`customer` · `shop` · `admin` — a `role` flag on the `profiles` table (default `customer`).
+- The sign-up page has a **Customer ↔ Shop tab** at sign-up (Customer → `customer`, Shop → `shop`).
 - `admin` is **promoted manually** via a one-off Supabase migration (no public "sign up as admin"). Documented in `m2.1-buyer-to-admin-payments-prerequisites`.
 
 ## Milestone map
@@ -45,12 +45,12 @@ Best-practice rule skills (loaded alongside milestones): `stripe-best-practice`,
 |---|---|---|---|
 | Landing | `/` | public | M0 |
 | Sign-up / Sign-in (Customer↔Shop tab) | `/login` | public | M0 |
-| Browse all barbers | `/barbers` | buyer | M1.2 |
-| Barber detail + book dialog | `/barbers/[id]` (`[id]` = uuid/int) | buyer | M1.2 |
+| Browse all barbers | `/barbers` | customer | M1.2 |
+| Barber detail + book dialog | `/barbers/[id]` (`[id]` = uuid/int) | customer | M1.2 |
 | Shop onboarding (manage multiple barbers + shop-level payout/bank settings) | onboarding flow | shop | M1.1 |
 | Shop schedule management | `/shop/bookings` | shop | M1.1 |
 | Shop earnings (owed vs paid-out) | `/shop/earnings` | shop | M2.2 |
-| My bookings | `/bookings` | buyer | M1.2 |
+| My bookings | `/bookings` | customer | M1.2 |
 | Admin payouts (flexible builder) | `/admin/payouts` | admin | M2.2 |
 
 *(`[id]` is a uuid/int barber id, so the **public** `/barbers` + `/barbers/[id]` browse routes coexist with the shop-management routes `/shop/bookings` + `/shop/earnings`.)*

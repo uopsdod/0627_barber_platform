@@ -74,17 +74,17 @@ You (Claude Code) drive the student through **6 steps**, in order. Don't dump th
 
 ### Step 1 — Wire the shop role (sign-up tab + "Become a shop")
 
-M0 already captures `buyer` / `shop` from the sign-up role tab into `profiles.role`. M1.1 makes that role **mean something** and adds a path for an existing customer to upgrade. Paste this into **Lovable**:
+M0 already captures `customer` / `shop` from the sign-up role tab into `profiles.role`. M1.1 makes that role **mean something** and adds a path for an existing customer to upgrade. Paste this into **Lovable**:
 
 > 在現有的網站上加入「開店 / Become a shop」的流程，並讓註冊頁的角色分頁真正生效：
 >
-> 1. 登入後的導覽列／個人選單裡，若使用者目前是 **buyer**，顯示一個 **「開店 / Become a shop」** 按鈕；點下去帶他到理髮店上架表單（Step 5 會建）。
+> 1. 登入後的導覽列／個人選單裡，若使用者目前是 **customer**，顯示一個 **「開店 / Become a shop」** 按鈕；點下去帶他到理髮店上架表單（Step 5 會建）。
 > 2. 註冊頁那個 **Customer ↔ Shop 分頁**：選 Shop 註冊的人（`role = 'shop'`），登入後應該直接看到理髮店後台入口（而不是顧客的瀏覽頁）。
-> 3. 角色判斷一律讀 **Supabase `profiles.role`**（M0 已建好的欄位），不要在前端自己存一份角色狀態。`shop` 才能看到 `/shop/bookings`；`buyer` 看到的是「開店」入口。
+> 3. 角色判斷一律讀 **Supabase `profiles.role`**（M0 已建好的欄位），不要在前端自己存一份角色狀態。`shop` 才能看到 `/shop/bookings`；`customer` 看到的是「開店」入口。
 >
 > 注意：這一步**先不要**動任何資料表 schema（barbers/services 等我會用 migration 建）；你只要接 UI 與 `profiles.role` 的判斷。
 
-**Note for Claude Code:** the actual flip of `buyer → shop` for an upgrading user should happen through Supabase, **gated by RLS** (a user updating their **own** `profiles.role` to `shop`). It must **never** allow `admin` — that allowlist stays `buyer | shop | admin` and the sign-up/upgrade path only ever writes `buyer | shop`; `admin` is promoted only by a one-off migration in the M2.1 prereq ([[supabase-best-practice]]). The "Become a shop" button is just the UI seam; the table that makes it real is `barbers`, built next.
+**Note for Claude Code:** the actual flip of `customer → shop` for an upgrading user should happen through Supabase, **gated by RLS** (a user updating their **own** `profiles.role` to `shop`). It must **never** allow `admin` — that allowlist stays `customer | shop | admin` and the sign-up/upgrade path only ever writes `customer | shop`; `admin` is promoted only by a one-off migration in the M2.1 prereq ([[supabase-best-practice]]). The "Become a shop" button is just the UI seam; the table that makes it real is `barbers`, built next.
 
 ---
 

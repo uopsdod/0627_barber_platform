@@ -38,17 +38,17 @@ M1.1 gates every barber surface on `profiles.role`, so confirm the M0 seam still
 ```sql
 select id, email, role from public.profiles order by created_at desc limit 5;
 ```
-- Returns rows with a `role` of `buyer` / `shop` → ✅ the M0 stub works.
+- Returns rows with a `role` of `customer` / `shop` → ✅ the M0 stub works.
 - **No `profiles` table / no `role` column** → M0 Step 9 didn't land. Stop and send the student back to `[[m0-landing-page]]` Step 9.
 
-**1b — the role allowlist is right.** Confirm the check constraint allows `buyer | shop | admin` (M1.1 writes `shop`; `admin` is promoted later):
+**1b — the role allowlist is right.** Confirm the check constraint allows `customer | shop | admin` (M1.1 writes `shop`; `admin` is promoted later):
 ```sql
 select pg_get_constraintdef(c.oid)
 from pg_constraint c
 join pg_class t on t.oid = c.conrelid
 where t.relname = 'profiles' and c.contype = 'c';
 ```
-- See `role in ('buyer','shop','admin')` → ✅. If `admin` is missing from the allowlist, note it; the M2.1 prereq needs it (it's harmless for M1.1).
+- See `role in ('customer','shop','admin')` → ✅. If `admin` is missing from the allowlist, note it; the M2.1 prereq needs it (it's harmless for M1.1).
 
 > If the student has no `shop` row yet, that's fine — M1.1 Step 1 is where a user becomes a shop. You only need the **table + column + constraint** to be correct here.
 
@@ -112,7 +112,7 @@ select to_regclass('public.barbers')          as barbers,
 
 ## Verify (all must pass)
 
-- ✅ **M0 auth + `profiles.role`** — `profiles` exists, `role` column present, allowlist `buyer|shop|admin` (Step 1).
+- ✅ **M0 auth + `profiles.role`** — `profiles` exists, `role` column present, allowlist `customer|shop|admin` (Step 1).
 - ✅ **Supabase MCP reachable** — `list_tables` returns the project's tables (incl. `profiles`); `get_advisors` is callable (Step 2).
 - ✅ **GitHub PAT cached** — discovered in Secrets Manager (whatever name), shape tolerated; AWS `[default]` still wired (Step 3).
 - ✅ **Clean schema slate** — `barbers` / `services` / `bookable_slots` are NULL (don't exist yet), ready for M1.1's migration (Step 4).

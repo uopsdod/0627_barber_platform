@@ -56,11 +56,11 @@ Don't trust the consent screen — **prove** it. Make any read call through the 
 
 ## Part B — Promote your admin user (one-off migration, no self-escalation)
 
-The barber platform has three roles — `buyer`, `shop`, `admin`. M0's sign-up tab only ever writes `buyer` or `shop`; **`admin` is never self-served.** You promote exactly one account, once, by running a migration. Here's the full sequence:
+The barber platform has three roles — `customer`, `shop`, `admin`. M0's sign-up tab only ever writes `customer` or `shop`; **`admin` is never self-served.** You promote exactly one account, once, by running a migration. Here's the full sequence:
 
 ### B1 — The person signs up normally through `/login`
 
-> "Decide which account will be the admin (your own email is the obvious choice). **Sign up / log in normally on the live site via `/login`** — as a buyer or shop, doesn't matter. That creates a `profiles` row with `role` = `buyer`/`shop`. We'll flip just that one row to `admin`."
+> "Decide which account will be the admin (your own email is the obvious choice). **Sign up / log in normally on the live site via `/login`** — as a customer or shop, doesn't matter. That creates a `profiles` row with `role` = `customer`/`shop`. We'll flip just that one row to `admin`."
 
 Wait until they confirm the account exists. (If they already have an account from earlier milestones, they can reuse it — no need to make a new one.)
 

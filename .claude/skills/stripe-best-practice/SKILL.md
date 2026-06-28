@@ -203,9 +203,9 @@ if (event.type === 'checkout.session.completed' && session.payment_status === 'p
 
 ### Rule 10 — Identify the booking via `metadata`, never by email or a customer lookup.
 
-> **The rule:** The webhook resolves *which booking* from **`session.metadata.booking_id`** — never by matching `customer_email`, looking up a Stripe Customer, or trusting anything the buyer could set.
+> **The rule:** The webhook resolves *which booking* from **`session.metadata.booking_id`** — never by matching `customer_email`, looking up a Stripe Customer, or trusting anything the customer could set.
 
-**Why:** Email and customer-object fields are **buyer-influenced and ambiguous** — two customers share an email, a guest checkout has none, someone edits the email on the Stripe page. `metadata.booking_id` was written by **your authenticated server** at session creation (Rule 6) and **cannot be forged by the buyer**, so it's the only safe join key. Matching on email is how the wrong booking gets confirmed (or someone confirms a booking that isn't theirs).
+**Why:** Email and customer-object fields are **customer-influenced and ambiguous** — two customers share an email, a guest checkout has none, someone edits the email on the Stripe page. `metadata.booking_id` was written by **your authenticated server** at session creation (Rule 6) and **cannot be forged by the customer**, so it's the only safe join key. Matching on email is how the wrong booking gets confirmed (or someone confirms a booking that isn't theirs).
 
 **How to apply:**
 - Webhook: `const bookingId = event.data.object.metadata.booking_id;` → `select … where id = bookingId`. Done.
