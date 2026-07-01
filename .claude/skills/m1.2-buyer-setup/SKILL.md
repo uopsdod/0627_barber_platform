@@ -1,5 +1,5 @@
 ---
-name: m1.2-buyer-booking
+name: m1.2-buyer-setup
 description: 抽成制理髮師預約平台 Milestone 1.2 — build the BUYER (customer) booking flow on top of M1.1's barbers/services/30-min slots. Adds a `bookings` table (3-state status `pending_payment`→`paid`→`cancelled`, with a `price` snapshot — NO `start_slot_id`: the booking's start time is DERIVED as MIN(starts_at) over its slots via the `bookings_with_start` view) plus a `booking_slots(booking_id, slot_id)` join table via a Supabase migration. A booking spans N consecutive slots (N = service.required_slots); bookings has NO money split columns (the split is settled at month-end, M2.2) and settlement is DERIVED from `bookings.payout_id` (NULL in M1.2), NOT a booking status. The booking lifecycle lives ONLY on `bookings.status` — slots have NO status; a slot's availability is DERIVED via a NOT EXISTS anti-join against `booking_slots` (free unless a booking_slots row references it), and a `UNIQUE(slot_id)` on booking_slots is the no-double-book guard; cancelling a booking DELETEs its booking_slots rows (freeing the slots). In M1.2 a booking ends at `status='pending_payment'` (NO payment — Stripe is M2.1) and that is a COMPLETE booking. Builds the buyer pages `/barbers` (browse all barbers + search/filter), `/barbers/[id]` (detail — services + available slots + a Book pop-up dialog), and `/bookings` (the customer's my-bookings). NO payment yet (Stripe is M2.1). Use when the student says "啟動 M1.2", "start M1.2", "做買家預約功能", "讓客人可以預約", "build the booking flow", or any variant of "客人瀏覽理髮師並預約一個時段".
 ---
 
@@ -29,7 +29,9 @@ Trigger phrases:
 - "build the buyer booking flow" / "build the booking flow"
 - Any prompt mapping to "客人瀏覽理髮師、開詳細頁、按 Book、選日期時段、建立一筆 pending 預約"
 
-Do NOT load this for the **barber** side (publishing barbers/services/slots) — that's M1.1 ([[m1.1-barber-shop-and-schedule]]). Do NOT load this to wire **payment** — that's M2.1 ([[m2.1-buyer-to-admin-payments]]).
+Run **`m1.2-buyer-setup-prerequisite` first** — it confirms M1.1's seller data is real and correctly shaped (`barbers` / `services` with `required_slots` / `bookable_slots` with **no `status` column** / `platform_settings`), that at least one barber is actually bookable (a service + ≥ `required_slots` future free slots), and that `bookings`/`booking_slots` are a clean slate. It does **not** require a customer account to pre-exist — you sign up the `role='customer'` account you book as as the **first act of this build** (M1.2 is where the customer side is first built), so that's a build step here, not a prerequisite.
+
+Do NOT load this for the **barber** side (publishing barbers/services/slots) — that's M1.1 ([[m1.1-seller-setup]]). Do NOT load this to wire **payment** — that's M2.1 ([[m2.1-buyer-to-admin-payments]]).
 
 ## Execution mode (Cowork-first)
 
@@ -45,11 +47,12 @@ All Supabase changes go through a **migration file / `apply_migration`** — nev
 
 ## Architecture
 
-![Barber platform architecture (M1.2 — buyer booking) — the customer drives the Vercel-hosted Product Site: /barbers browses every barber, /barbers/[id] shows one barber's services + available slots, and a Book pop-up dialog writes a pending_payment booking into Supabase. The new bookings table (customer_id, service_id, 3-state status pending_payment→paid→cancelled, price snapshot, paid_at NULL, payout_id NULL — NO start_slot_id, NO money-split columns, NO barber_id) plus a booking_slots(booking_id, slot_id) join table join M1.1's barbers/services/bookable_slots. A booking spans N consecutive slots (N = required_slots) — one booking, N booking_slots rows; the booking's start time is derived as MIN(starts_at) over those slots via the bookings_with_start view, not a stored column. Slots have no status: a slot's availability is derived — it is offered unless a booking_slots row references it (a NOT EXISTS anti-join against booking_slots), and a UNIQUE(slot_id) on booking_slots is the no-double-book guard; cancelling a booking deletes its booking_slots rows so the slots free up. A booking is attributed to a barber/shop via the join bookings→service_id→services(barber_id)→barbers(shop_id); settlement state is derived from payout_id (NULL in M1.2), not a booking status. RLS scopes bookings to their own customer (and the owning shop reads via the service join). In M1.2 a booking ends at pending_payment (paid_at NULL) — a complete booking; the paid transition + Stripe Checkout are greyed out as M2.1.](assets/architecture-m1.png)
+![Barber platform architecture (M1.2 — buyer booking) — a shop (left) and a customer (right) each drive a Vercel-hosted Product Site over the SAME Supabase Database. M1.1's shop side (left) owns profile (email/name/role/bank acct), the many barbers (profile/shop, name, intro, address) with their style photos + services (price, required slots #) + bookable slots (start time / end time). M1.2 adds the customer side (right): /barbers browses every barber, /barbers/[id] shows one barber's services + available slots, and a Book pop-up dialog writes a booking. The new booking box lists customer, service, bookable slot(s), status, price, paid_at, payout — where the greyed "bookable slot(s)" line is NOT a column on bookings: it is the UNSHOWN booking_slots(booking_id, slot_id) JOIN TABLE (a row per held slot, FK→booking id + FK→bookable slot id), which is why the bold arrow runs from booking straight down to the shop side's bookable slots. So a booking spans N consecutive slots (N = required_slots) as N booking_slots rows; the booking's start time is DERIVED as MIN(starts_at) over those slots via the bookings_with_start view, not a stored start_slot_id (bookings has NO start_slot_id, NO barber_id, NO money-split columns). Slots have no status: availability is derived — a slot is offered unless a booking_slots row references it (a NOT EXISTS anti-join against booking_slots), and a UNIQUE(slot_id) on booking_slots is the no-double-book guard; cancelling a booking deletes its booking_slots rows so the slots free up. A booking is attributed to a barber/shop via bookings→service→services(barber_id)→barbers(shop_id); the greyed payout line = settlement state, derived from payout_id (NULL in M1.2), not a booking status. RLS scopes bookings to their own customer (and the owning shop reads via the service join). In M1.2 a booking ends at pending_payment (paid_at NULL, payout NULL) — a complete booking; the paid transition + Stripe Checkout arrive in M2.1.](assets/architecture-m1.2.png)
 
 How the diagram maps to M1.2:
-- **Customer → /barbers (browse) → /barbers/[id] (detail):** the customer surfaces, both reading M1.1's `barbers` / `services` / `bookable_slots` (a slot is offered when **no `booking_slots` row** references it — the NOT EXISTS anti-join).
-- **Book dialog → `bookings` + `booking_slots` (Supabase):** the pop-up's confirm creates a `pending_payment` booking (with `service_id` + `customer_id` + a `price` snapshot — **no `start_slot_id`**) **and N `booking_slots` rows** for the N consecutive slots the service needs (including the start slot). The chosen start is passed to the RPC as an argument, but **not stored** on the booking — the start time is `MIN(starts_at)` over the `booking_slots` rows (read via the `bookings_with_start` view). **No slot status to flip** — the `UNIQUE(slot_id)` on `booking_slots` rejects any slot already held by another live booking, and the anti-join now excludes those slots from the available list.
+- **Customer → /barbers (browse) → /barbers/[id] (detail):** the customer-side **Product Site** (right) reads M1.1's `barbers` / `services` / `bookable slots` (left) — a slot is offered when **no `booking_slots` row** references it (the NOT EXISTS anti-join).
+- **The greyed `bookable slot(s)` line inside the `booking` box IS the hidden join table.** The diagram draws `bookable slot(s)` as a field on `booking`, but there is **no such column** — physically it's a separate **`booking_slots(booking_id, slot_id)` join table** with an FK to the booking id and an FK to the bookable-slot id (one row per held slot). That's exactly the **bold arrow from `booking` down to `bookable slots`**: a booking references its slots *through* `booking_slots`, never directly. A booking spans **N = `required_slots`** consecutive slots ⇒ **N `booking_slots` rows** (all N, including the first).
+- **Book dialog → `bookings` + `booking_slots` (Supabase):** the pop-up's confirm creates a `pending_payment` booking (`service` + `customer` + a `price` **snapshot** — **no `start_slot_id`**) **and N `booking_slots` rows** for the N consecutive slots. The chosen start is passed to the RPC as an argument but **not stored** on the booking — the start time is `MIN(starts_at)` over the `booking_slots` rows (the `bookings_with_start` view). **No slot status to flip** — the `UNIQUE(slot_id)` on `booking_slots` rejects any slot already held by another live booking, and the anti-join now excludes those slots from the available list.
 - **`bookings` → `/bookings` (my-bookings):** the customer reads back **only their own** rows (RLS).
 - **Attribution:** a booking is tied to a barber/shop via `bookings → service_id → services(barber_id) → barbers(shop_id)` — there is no `barber_id` on `bookings` (the service already pins the barber).
 - **Greyed-out (M2.1):** the dialog's confirm will instead launch **Stripe Checkout**, and the webhook will flip the **booking** `pending_payment → paid` and **stamp `paid_at`** (the 20/80 split is derived later, at month-end, M2.2 — not on the booking, and there is no `transactions` table).
@@ -341,7 +344,7 @@ The booking write is the heart of M1.2 — and because a booking now spans **N c
 > - 每張卡可點進該理髮師的 `/barbers/[id]` 詳細頁。
 > - 這是**公開可瀏覽**的頁面（登入與否都能看理髮師清單；要按下 Book 才需要登入）。
 
-> **Note for Claude Code:** match a **standard marketplace listing layout** (navbar + responsive product-card grid) but swap "products" for "barbers". `/barbers` reads M1.1's `barbers` (+ joins `services` for the category filter, + the rep photo from `barber_photos`). It is **distinct** from the barber-management page `/shop/bookings` and from `/shop/earnings` — those are gated to `role = 'shop'`. The `[id]` route below is a **uuid/int barber id**, so `/barbers/<uuid>` never collides with `/shop/bookings`. ([[m1.1-barber-shop-and-schedule]] owns the data this page reads.)
+> **Note for Claude Code:** match a **standard marketplace listing layout** (navbar + responsive product-card grid) but swap "products" for "barbers". `/barbers` reads M1.1's `barbers` (+ joins `services` for the category filter, + the rep photo from `barber_photos`). It is **distinct** from the barber-management page `/shop/bookings` and from `/shop/earnings` — those are gated to `role = 'shop'`. The `[id]` route below is a **uuid/int barber id**, so `/barbers/<uuid>` never collides with `/shop/bookings`. ([[m1.1-seller-setup]] owns the data this page reads.)
 
 ---
 
@@ -391,12 +394,13 @@ This is the signature interaction of M1.2. **The customer never leaves `/barbers
 
 Then have Claude Code **push to `main`** (recall the GitHub PAT from Secrets Manager `barber-project/github` — don't re-paste), let Vercel redeploy, and verify:
 
-> **ask:** "Run the `m1.2-buyer-booking-checklist` skill."
+> **ask:** "Run the `m1.2-buyer-setup-checklist` skill."
 
 ---
 
 ## Things to watch out for (common mistakes)
 
+0. **Skipping the prereq** — run `[[m1.2-buyer-setup-prerequisite]]` first. If M1.1's data isn't really there (no barber with a service + enough future free slots), the Book dialog has nothing to offer and you can't smoke-test the flow — you'll build blind against an empty schedule. (The `role='customer'` account you book as is **not** a prereq — you sign it up as the first act of this build; M1.2 is where the customer side is first built.)
 1. **Reading `services.price` later instead of snapshotting it** — always snapshot `price` onto the booking row at creation (Step 1/2). A later price edit must not retroactively change an existing booking or its M2.1 charge.
 2. **`price` × 100** — the default currency (TWD) is **zero-decimal**. Store the whole-unit amount in `platform_settings.currency`; the ×10^minor_units math lives in M2.1's Stripe `unit_amount` (driven by `platform_settings.currency_minor_units`) — see [[m2.1-buyer-to-admin-payments]] / [[stripe-best-practice]].
 3. **Adding a `barber_id` (or `start_slot_id`) column to `bookings`** — there is **none of either**. A booking references **only** `service_id`; its slots (including the first) live in `booking_slots`, and its start time is **derived** as `MIN(starts_at)` over them (via the `bookings_with_start` view). The barber/shop is reached via `bookings → services(barber_id) → barbers(shop_id)`. Don't store `barber_id`, `shop_id`, or `start_slot_id` on the booking, and don't put `barber_id` in M2.1's Stripe metadata as a source of truth.
@@ -418,7 +422,7 @@ Then have Claude Code **push to `main`** (recall the GitHub PAT from Secrets Man
 
 ## Next step
 
-When `m1.2-buyer-booking-checklist` is green, tell the student:
+When `m1.2-buyer-setup-checklist` is green, tell the student:
 「M1.2 完成了！客人現在可以瀏覽所有理髮師、進到某位理髮師的詳細頁、按 Book 開啟 pop-up dialog 選日期＋時段，確認後就建立了一筆 `pending_payment` 預約（時段沒有 status 欄位，但因為 `booking_slots` 已經寫入，anti-join 會讓它從可預約清單消失；`booking_slots` 上的 `UNIQUE(slot_id)` 也擋掉同一時段的第二筆 live 預約），並能在 `/bookings` 看到自己的預約。**這筆 `pending_payment`、`paid_at` 為 NULL 的預約就是 M1.2 的完整成果——還沒收錢**，佔位是靠 `booking_slots` 的存在、與付款無關。準備好的話跟我說『啟動 M2.1』，我們來接 Stripe：把那顆 Confirm 改成開 Stripe Checkout，付款成功後 webhook 才把**這筆預約**從 `pending_payment` 變 `paid`、蓋上 `paid_at`，而且**誰先付款誰就贏得這個時段**；平台 20%／理髮師 80% 的拆帳是月底結算（M2.2）才從 `paid` 預約推導出來的。」
 Then load `m2.1-buyer-to-admin-payments` (run `m2.1-buyer-to-admin-payments-prerequisites` first — it sets up the Stripe sandbox auth and promotes your admin account).
 
@@ -428,4 +432,4 @@ Then load `m2.1-buyer-to-admin-payments` (run `m2.1-buyer-to-admin-payments-prer
 - Supabase migrations: https://supabase.com/docs/guides/deployment/database-migrations
 - Postgres `gen_random_uuid()`: https://www.postgresql.org/docs/current/functions-uuid.html
 - shadcn/ui Dialog (modal): https://ui.shadcn.com/docs/components/dialog
-- Cross-skills: [[m1.1-barber-shop-and-schedule]] · [[m2.1-buyer-to-admin-payments]] · [[supabase-best-practice]] · [[lovable-best-practice]]
+- Cross-skills: [[m1.2-buyer-setup-prerequisite]] · [[m1.2-buyer-setup-checklist]] · [[m1.1-seller-setup]] · [[m2.1-buyer-to-admin-payments]] · [[supabase-best-practice]] · [[lovable-best-practice]]

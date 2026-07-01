@@ -255,7 +255,7 @@ const session = await stripe.checkout.sessions.create({
 
 - **Stripe Connect / automated payouts** — we collect 100% into the platform account and pay shops by manual bank transfer (M2.2). No `transfer`/`payout` API.
 - **Refund → settlement reversal.** A refund in v1 does **not** auto-reverse a paid booking out of M2.2's `owed_bookings` / `payouts`. Flagged as v2 — see [[stripe-go-live]].
-- **The simultaneous-click slot race** (two customers both creating a live `pending_payment` booking on one slot at once) — deferred until ~1,000 concurrent customers/​barber; "first to pay wins" + a cancellable stale `pending_payment` booking (which frees the slots) is sufficient. See [[m1.2-buyer-booking]].
+- **The simultaneous-click slot race** (two customers both creating a live `pending_payment` booking on one slot at once) — deferred until ~1,000 concurrent customers/​barber; "first to pay wins" + a cancellable stale `pending_payment` booking (which frees the slots) is sufficient. See [[m1.2-buyer-setup]].
 - **3DS / SCA edge flows, alternative payment methods, saved cards** — single-card pay-now only.
 
 When a student asks "shouldn't we use Connect / auto-refund the settlement?" → "Yes, for production. The course optimizes for the minimum money-correct flow end-to-end; Connect + refund reconciliation is a separate v2 pass."

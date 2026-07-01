@@ -1,6 +1,6 @@
 ---
-name: m1.1-barber-shop-and-schedule-prerequisites
-description: One-time carryover check before Milestone 1.1 of the barber-booking course — an INTERACTIVE, agent-driven walkthrough. M1.1 is the FIRST milestone where Supabase holds real application data, so this skill introduces the Supabase DATA-TABLE + RLS discipline (the flight course kept Supabase auth-only) and confirms the M0 foundation is still good: M0 green (auth + `profiles.role` works), the Supabase MCP reachable, and the GitHub PAT cached in Secrets Manager. Ends with one verified read against the new/empty schema. Use when the student starts M1.1 for the first time, or when `m1.1-barber-shop-and-schedule` / `-checklist` detects M0 auth, the Supabase MCP, or the GitHub token is missing.
+name: m1.1-seller-setup-prerequisite
+description: One-time carryover check before Milestone 1.1 of the barber-booking course — an INTERACTIVE, agent-driven walkthrough. M1.1 is the FIRST milestone where Supabase holds real application data, so this skill introduces the Supabase DATA-TABLE + RLS discipline (the flight course kept Supabase auth-only) and confirms the M0 foundation is still good: M0 green (auth + `profiles.role` works), the Supabase MCP reachable, and the GitHub PAT cached in Secrets Manager. Ends with one verified read against the new/empty schema. Use when the student starts M1.1 for the first time, or when `m1.1-seller-setup` / `-checklist` detects M0 auth, the Supabase MCP, or the GitHub token is missing.
 ---
 
 # M1.1 Prerequisites — interactive carryover check (the agent drives)
@@ -23,7 +23,7 @@ The three things you confirm here are what M1.1 builds on:
 ## When to load this skill
 
 - The student says "啟動 M1.1 前置" / "M1.1 prerequisites" / "check M1.1 setup".
-- The `[[m1.1-barber-shop-and-schedule]]` build skill (or its checklist) detects M0 auth, the Supabase MCP connector, or the GitHub token is missing.
+- The `[[m1.1-seller-setup]]` build skill (or its checklist) detects M0 auth, the Supabase MCP connector, or the GitHub token is missing.
 
 **Opening line to the student (say something like):**
 > "M1.1 is the first milestone where Supabase holds *real* data — barbers, services, schedule slots — each locked down with Row Level Security. Almost everything it needs was already set up in M0, so I'll just confirm three carryovers are still good (your auth + `profiles.role`, the Supabase connection, and your cached GitHub token), do one quick read against the new tables' home, then we build. Let me check what's already there."
@@ -34,7 +34,7 @@ The three things you confirm here are what M1.1 builds on:
 
 M1.1 gates every barber surface on `profiles.role`, so confirm the M0 seam still works **before** building on it.
 
-**1a — `profiles` exists and carries a role.** Via the Supabase MCP (`mcp__claude_ai_Supabase__execute_sql`):
+**1a — `profiles` exists and carries a role.** Via the Supabase MCP **`execute_sql`** tool:
 ```sql
 select id, email, role from public.profiles order by created_at desc limit 5;
 ```
@@ -56,14 +56,15 @@ where t.relname = 'profiles' and c.contype = 'c';
 
 ## Step 2 — Supabase MCP is reachable (the migration + advisor path)
 
-M1.1 applies schema and RLS through the Supabase MCP. Confirm the connector can actually reach the student's project — one read is enough:
+M1.1 applies schema and RLS through the Supabase MCP. Confirm the connector can actually reach the student's project — one read is enough (call the **`list_tables`** tool):
 ```text
-mcp__claude_ai_Supabase__list_tables   →  should list at least public.profiles
+list_tables   →  should list at least public.profiles
 ```
+> **Tool names:** this course's Supabase MCP namespaces its tools **per session** (e.g. `mcp__<session-id>__list_tables`), so a hard-coded `mcp__claude_ai_Supabase__…` string won't resolve. Refer to the tools by their bare names — `list_tables`, `execute_sql`, `apply_migration`, `get_advisors`, `generate_typescript_types` — and call whichever namespaced variant your session exposes.
 - Returns the table list (you should see `profiles`) → ✅ the Supabase Connector is wired to the right project (the one M0 swapped auth onto).
 - **Auth error / wrong project / empty** → the Supabase Connector isn't installed or points at a different org/project. Have the student re-install it (Cowork → Connectors → **Supabase Connector**) and pick the **barber-platform** project from M0, then re-run.
 
-> **Note for Claude Code:** also confirm `mcp__claude_ai_Supabase__get_advisors` is callable (you'll run it in M1.1 Step 4 after the RLS migration). If `list_tables` works, the advisor will too — they're the same connector. Don't apply any migration in this prereq; M1.1 owns the schema.
+> **Note for Claude Code:** also confirm the **`get_advisors`** tool is callable (you'll run it in M1.1 Step 4 after the RLS migration). If `list_tables` works, the advisor will too — they're the same connector. Don't apply any migration in this prereq; M1.1 owns the schema.
 
 ---
 
@@ -121,4 +122,4 @@ select to_regclass('public.barbers')          as barbers,
 
 When all four are ✅, tell the student:
 「前置檢查通過 ✅ — M0 的登入與 `profiles.role` 正常、Supabase MCP 連得上、GitHub token 還在 Secrets Manager，而且 barbers/services/bookable_slots 是乾淨的空白狀態。接下來我會用 migration 建這些資料表（含 platform_settings 與 RLS），再做理髮店上架表單和 `/shop/bookings`。跟我說『啟動 M1.1』就開始。」
-Then return to the build skill `[[m1.1-barber-shop-and-schedule]]` (Step 1).
+Then return to the build skill `[[m1.1-seller-setup]]` (Step 1).
