@@ -45,9 +45,10 @@ The two genuinely-manual steps — **create the webhook endpoint in the Stripe d
 
 ## Architecture
 
-![Barber platform architecture (M2.1) — the customer confirms a start slot in the booking dialog on /barbers/[id]; the browser calls POST /api/bookings/checkout, which reads the pending_payment bookings row (price snapshot) from Supabase and creates a dynamic Stripe Checkout Session (price_data with unit_amount scaled by platform_settings.currency_minor_units, metadata {booking_id,customer_id} + client_reference_id; the barber/slots are derivable from the booking — no stored start_slot_id), then redirects to checkout.stripe.com. Stripe collects 100% into the platform's own account. On payment, Stripe POSTs checkout.session.completed to POST /api/stripe/webhook (middleware EXEMPTS this path); the webhook verifies the raw-body signature, is idempotent via the pending_payment status guard, flips the bookings row pending_payment→paid (slots have no status), and stamps paid_at. No transactions row is written and no split is stored on the booking — M2.2 computes platform 20% / shop 80% at payout-build time from the picked paid bookings × commission_rates. The browser lands on /bookings/success, which only POLLS the bookings row. Env vars STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET live in Vercel; the dashboard webhook endpoint points at the Vercel URL.](assets/architecture-m2.png)
+![Barber platform architecture (M2.1) — the customer confirms a start slot in the booking dialog on /barbers/[id]; the browser calls POST /api/bookings/checkout, which reads the pending_payment bookings row (price snapshot) from Supabase and creates a dynamic Stripe Checkout Session (price_data with unit_amount scaled by platform_settings.currency_minor_units, metadata {booking_id,customer_id} + client_reference_id; the barber/slots are derivable from the booking — no stored start_slot_id), then redirects to checkout.stripe.com. Stripe collects 100% into the platform's own account. On payment, Stripe POSTs checkout.session.completed to POST /api/stripe/webhook (middleware EXEMPTS this path); the webhook verifies the raw-body signature, is idempotent via the pending_payment status guard, flips the bookings row pending_payment→paid (slots have no status), and stamps paid_at. No transactions row is written and no split is stored on the booking — M2.2 computes platform 20% / shop 80% at payout-build time from the picked paid bookings × commission_rates. The browser lands on /bookings/success, which only POLLS the bookings row. Env vars STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET live in Vercel; the dashboard webhook endpoint points at the Vercel URL.](assets/architecture-m2.1.png)
 
 How the diagram maps to M2.1:
+- **The bottom-left "charge booking" inset = the customer's pay-at-booking loop:** Product Site (`/api/bookings/checkout`) → Stripe Checkout, the `webhook` comes back, and the Product Site then **writes** (`W`) the `booking` row. It's the same round-trip drawn at the top (`payment check` → Stripe `Webhook` → `booking`), just zoomed in — the top view emphasizes that confirmation is **delayed**: you (admin) only know the payment truly landed once Stripe's webhook event arrives, not at redirect time.
 - **Dialog confirm → `POST /api/bookings/checkout` → checkout.stripe.com:** the M1.2 dialog's confirm calls the checkout route, which builds a dynamic Session from the booking's `price` snapshot and redirects (Step 4–5).
 - **Stripe → `POST /api/stripe/webhook` → `bookings.paid` + `paid_at`:** the only path that marks the booking paid (Step 6). It writes NO transactions row and computes NO split — that's computed at payout-build time in M2.2. **Middleware exempts this path** (Step 7).
 - **Browser → `/bookings/success` (poll only):** a UX page that polls the booking row; never mutates (Step 8).
@@ -55,11 +56,19 @@ How the diagram maps to M2.1:
 
 ## Conversational flow
 
-You (Claude Code) drive the student through **9 steps**, in order. Don't dump them all at once — after each step, **wait for confirmation** before moving on.
+You (Claude Code) **implement every step you can yourself, in order — do NOT wait for the student's approval between the steps you can do.** Run straight through the tool-doable work: build each step, then **verify it yourself before moving on**, leveraging every tool you have — the Supabase MCP (`apply_migration` / `execute_sql`), the Stripe MCP or CLI, the GitHub push, `call_aws` / the AWS CLI, and direct reads / `curl` against the deployed app.
+
+**A few steps are unavoidable manual UI actions** — as of 2026 neither the Vercel connector manages env vars nor the Stripe MCP manages webhook endpoints, and only a human can type a card into Stripe's hosted Checkout. For those, **don't pretend to do them — GUIDE the student through the UI, hand them the exact values to paste, then wait for them to confirm and verify the result yourself** (e.g. `curl` the webhook path, re-query the booking). The manual steps are:
+> - **Step 8.2 / 8.3** — create the webhook endpoint in the Stripe dashboard and paste its `STRIPE_WEBHOOK_SECRET` (`whsec_…`) into Vercel env + redeploy (the secret doesn't exist until the endpoint does).
+> - **Step 9** — enter the test card `4242 4242 4242 4242` in Stripe's hosted Checkout page.
+>
+> (`STRIPE_SECRET_KEY` is no longer a build step — it's set in the prerequisite alongside the Stripe sandbox connection; Step 3 only *confirms* it's there.)
+
+Everything else — the `commission_rates` migration, both API routes, the dialog rewire, the middleware exemption, the success page, and all verification — you do and check yourself. Report what you did and what you verified as you go.
 
 1. Confirm the prereq is green (Stripe sandbox auth + admin promoted)
 2. Create the `commission_rates` table (migration)
-3. Put `STRIPE_SECRET_KEY` in Vercel env
+3. Confirm `STRIPE_SECRET_KEY` is already in Vercel env (set in the prereq)
 4. Build `POST /api/bookings/checkout` (dynamic, `unit_amount` honors `currency_minor_units`)
 5. Rewire the M1.2 dialog confirm → launch Checkout
 6. Build `POST /api/stripe/webhook` (raw-body verify, idempotent, flip pending_payment → paid + stamp paid_at)
@@ -108,14 +117,15 @@ create policy "commission_rates_write_admin"  on public.commission_rates for all
 
 ---
 
-### Step 3 — Put `STRIPE_SECRET_KEY` in Vercel env
+### Step 3 — Confirm `STRIPE_SECRET_KEY` is already in Vercel env
 
-> 到 Stripe dashboard，**確認右上角在 sandbox / test mode**（[[m2.1-buyer-to-admin-payments-prerequisites]] 已切過），Developers → API keys → 複製 **Secret key**（`sk_test_…`）。
-> 然後到 **Vercel → Settings → Environment Variables**，新增 `STRIPE_SECRET_KEY = sk_test_…`（Production scope），存檔。
+`STRIPE_SECRET_KEY` (`sk_test_…`) is set **in the prerequisite**, right after the Stripe sandbox is connected ([[m2.1-buyer-to-admin-payments-prerequisites]] Part A) — it's a pure "copy the sandbox secret key into Vercel env" action with no dependency on M2.1 code, so it lives with the rest of the Stripe setup. **Here you only confirm it's there:**
+
+> 到 **Vercel → Settings → Environment Variables**，確認 `STRIPE_SECRET_KEY`（`sk_test_…`，Production scope）已經在前置作業裡設好了。如果不在，回 `m2.1-buyer-to-admin-payments-prerequisites` 補上再回來。
 
 `STRIPE_WEBHOOK_SECRET` comes in Step 8 (you can't know it until the endpoint exists). These are **app-runtime keys → Vercel env, NOT AWS Secrets Manager** ([[aws-secrets-best-practice]]; AWS holds only operational/dev secrets like the GitHub PAT). The Stripe secret key is server-only — it never ships in the browser bundle.
 
-> **Note for Claude Code:** Vercel MCP does **not** manage env vars in 2026 — this is a dashboard step the student does. After adding it, a **redeploy** is required for the new var to take effect.
+> **Note for Claude Code:** Vercel MCP does **not** manage env vars in 2026, so you can't read the var directly — ask the student to confirm it's present (or spot it by the checkout route working once deployed). If it was only *just* added, remember a **redeploy** is required for it to take effect.
 
 ---
 
@@ -336,9 +346,10 @@ Then verify the booking in Supabase and re-test idempotency:
 
 ## Next step
 
-When `m2.1-buyer-to-admin-payments-checklist` is green, tell the student:
-「M2.1 完成了！現在客人預約就會跳到 Stripe Checkout 付款，付款成功後 webhook 會把預約從 `pending_payment` 變成 `paid`、並蓋上 `paid_at` 時間戳。它**只做這件事**——不算拆帳、也不寫任何 ledger（沒有 transactions 表）；「實收」就是這筆 `paid` 預約的 `price`，而且 `payout_id` 還是 NULL（代表這筆還「欠撥」）。抽成拆帳會在 M2.2 由 admin 挑選欠撥的 `paid` 預約、組成一筆「撥款批次」時用 `commission_rates` 算出來。你也已經有一個 `role='admin'` 的帳號了。準備好的話跟我說『啟動 M2.2』，我們來做 admin 撥款頁，把每間店該領的 80% 算出來、標記轉帳。」
-Then load `m2.2-admin-to-seller-payment`.
+When `m2.1-buyer-to-admin-payments-checklist` is green, tell the student (milestone-scoped — celebrate M2.1, don't surface the next milestone):
+「M2.1 完成了！現在客人預約就會跳到 Stripe Checkout 付款，付款成功後 webhook 會把預約從 `pending_payment` 變成 `paid`、並蓋上 `paid_at` 時間戳。它**只做這件事**——不算拆帳、也不寫任何 ledger（沒有 transactions 表）；「實收」就是這筆 `paid` 預約的 `price`，而且 `payout_id` 還是 NULL（代表這筆還「欠撥」）。你也已經有一個 `role='admin'` 的帳號了。預約線上付款這一步到這裡就完整了 ✅」
+
+> **Note for Claude Code (author-only — do NOT volunteer to the student):** the next milestone is the admin commission-settlement page — the admin picks owed (`paid`, `payout_id` NULL) bookings per shop, builds a payout batch, and the 20/80 split is computed from the picked bookings × `commission_rates` at that point. When the instructor advances the student (or the student asks "what's next"), load `m2.2-admin-to-seller-payment`. Don't seed the settlement/payout mechanics into the student's mental model at the end of M2.1.
 
 ## Reference
 

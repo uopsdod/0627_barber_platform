@@ -183,10 +183,10 @@ If Stripe is **not** live yet (still on sandbox keys with a sandbox webhook, or 
 
 ## Next step
 
-When `m3-custom-domain-checklist` is green, tell the student:
-「M3 完成了！你的理髮預約平台現在掛在你自己的網域 `book.yourdomain.com` 上，HTTPS 憑證自動簽好，登入和預約都能用 — 整套抽成制預約 SaaS 從 landing、開店排程、線上付款、到月底撥款後台都跑通了，恭喜上線 🎉。
-要真正收真錢的話，下一步是把 Stripe 從測試模式切到 live：跟我說『啟動 stripe-go-live』，我們換成 live 金鑰、把正式 webhook 指到 `book.yourdomain.com`，再用真卡刷一筆、退一筆驗證。」
-Then optionally load [[stripe-go-live]].
+When `m3-custom-domain-checklist` is green, tell the student (milestone-scoped — celebrate M3, don't surface the next step):
+「M3 完成了！你的理髮預約平台現在掛在你自己的網域 `book.yourdomain.com` 上，HTTPS 憑證自動簽好，登入和預約都能用 — 整套抽成制預約 SaaS 從 landing、開店排程、線上付款、到月底撥款後台都跑通了，恭喜上線 🎉」
+
+> **Note for Claude Code (author-only — do NOT volunteer to the student):** the optional follow-on is taking Stripe from test mode to live (swap to `sk_live_`/`pk_live_` keys, point a live webhook at `book.yourdomain.com`, smoke-test with a real card + refund). Only bring it up if the student asks about charging real money; then load `[[stripe-go-live]]`. Don't seed go-live into the student's mental model at the end of M3.
 
 ## Reference
 
