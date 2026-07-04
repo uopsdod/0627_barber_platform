@@ -2,7 +2,7 @@
 
 A milestone-based course project: build a **commission-based barber/stylist booking SaaS**. Customers pay to book haircuts / dye / perm services; the platform holds the money; at month-end an admin reconciles and **manually** pays each shop their **80%** share (the platform keeps **20%**).
 
-This repo is structured like a **course playbook**: the `.claude/skills/` folder holds one build skill per milestone (plus `-checklist` and `-prerequisites` companions) and a set of best-practice rule skills. The skills walk a student through building the product end-to-end. (Modeled on the `claude-2-flight-price-notifier` course.)
+This repo is structured like a **course playbook**: the `.claude/skills/` folder holds one build skill per milestone (plus `-checklist` and `-prerequisites` companions) and a set of best-practice rule skills. The skills walk a student through building the product end-to-end.
 
 ## Stack
 
@@ -61,7 +61,7 @@ Platform **20%** / shop **80%**, stored as a **versioned `commission_rates` row*
 
 ## Skill conventions
 
-Mirror the flight-notifier course:
+Every skill follows these conventions:
 - YAML frontmatter: `name` + trigger-phrase-rich `description` (Chinese + English: "啟動 M0" / "start M0").
 - `[[wiki-link]]` cross-references between skills.
 - Build skills: `## What this skill does` · `## When to load this skill` · `## Execution mode` (Cowork vs CLI) · `## Architecture` · `## Conversational flow` (numbered `### Step N`, verbatim prompts in blockquotes) · `## Things to watch out for` · `## Expected duration` · `## Next step` (Chinese hand-off line) · `## Reference`.
