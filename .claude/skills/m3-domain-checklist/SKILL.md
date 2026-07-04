@@ -1,6 +1,6 @@
 ---
-name: m3-custom-domain-checklist
-description: 抽成制理髮師預約平台 Milestone 3 GO-LIVE checklist — verifies the custom-domain cutover: the Route 53 record set matches the values Vercel asked for, the domain resolves over HTTPS, the booking app serves on the custom domain, auth + booking still work there, and (if Stripe is live) the Stripe webhook points at the new domain. Use when the student says "驗收 M3", "上線檢查", "go-live checklist", or after `m3-custom-domain`.
+name: m3-domain-checklist
+description: 抽成制理髮師預約平台 Milestone 3 GO-LIVE checklist — verifies the custom-domain cutover: the Route 53 record set matches the values Vercel asked for, the domain resolves over HTTPS, the booking app serves on the custom domain, auth + booking still work there, and (if Stripe is live) the Stripe webhook points at the new domain. Use when the student says "驗收 M3", "上線檢查", "go-live checklist", or after `m3-domain`.
 ---
 
 # M3 — Go-Live Checklist（上線檢查清單）
@@ -13,7 +13,7 @@ Confirms the things M3 actually changes are live: **(1) the Route 53 record matc
 
 ## Architecture
 
-![Barber platform architecture (M3) — this checklist verifies the m3-custom-domain cutover on the full booking + payout system. The Product Site box, now labeled book.yourdomain.com (still Vercel-hosted), is reached via a Route 53 record (CNAME for a subdomain, A/ALIAS for apex) in the same AWS account M0 connected. Section A confirms the Route 53 record matches the Vercel-provided values; Section B confirms the host serves HTTPS and auth + booking still work on it; Section C confirms the Stripe webhook (if live) now points at book.yourdomain.com so booking payments keep landing. Downstream is unchanged: Next.js API routes + Supabase (auth + barbers/services/schedules/bookings/payouts) and Stripe Checkout + webhook driving the booking pending_payment → paid lifecycle (slots have no status — availability is derived from live bookings). Legend: orange = manual input, teal = main component, pink = user data.](assets/architecture-m3.png)
+![Barber platform architecture (M3) — this checklist verifies the m3-domain cutover on the full booking + payout system. The Product Site box, now labeled book.yourdomain.com (still Vercel-hosted), is reached via a Route 53 record (CNAME for a subdomain, A/ALIAS for apex) in the same AWS account M0 connected. Section A confirms the Route 53 record matches the Vercel-provided values; Section B confirms the host serves HTTPS and auth + booking still work on it; Section C confirms the Stripe webhook (if live) now points at book.yourdomain.com so booking payments keep landing. Downstream is unchanged: Next.js API routes + Supabase (auth + barbers/services/schedules/bookings/payouts) and Stripe Checkout + webhook driving the booking pending_payment → paid lifecycle (slots have no status — availability is derived from live bookings). Legend: orange = manual input, teal = main component, pink = user data.](assets/architecture-m3.png)
 
 ## Execution mode: Cowork vs CLI
 
@@ -30,13 +30,13 @@ Confirms the things M3 actually changes are live: **(1) the Route 53 record matc
 Ask the student for: their **custom domain / host** (`book.yourdomain.com`), the **Route 53 `HostedZoneId`** (or auto-detect via `list-hosted-zones`), and **whether Stripe is already live**. Then run each section and report.
 
 ### Section A — Route 53 record matches the Vercel-provided values
-- **A1** The record set for the host exists and matches what Vercel asked for in [[m3-custom-domain]] Step 1:
+- **A1** The record set for the host exists and matches what Vercel asked for in [[m3-domain]] Step 1:
   ```bash
   # via call_aws or CLI — the record for the bound host
   aws route53 list-resource-record-sets --hosted-zone-id <zone-id> \
     --query "ResourceRecordSets[?Name=='book.yourdomain.com.']"
   ```
-  Expect a **`CNAME`** → the **exact** Vercel target (`cname.vercel-dns.com`, or the project-specific `…vercel-dns-NNN.com` Vercel printed). For an **apex** host, expect an **`A`/`ALIAS`** to Vercel's IP, **not** a `CNAME`. A mismatched target = Vercel will never go green. *Recovery:* `UPSERT` the record with the exact value from the Vercel dashboard ([[m3-custom-domain]] Step 2).
+  Expect a **`CNAME`** → the **exact** Vercel target (`cname.vercel-dns.com`, or the project-specific `…vercel-dns-NNN.com` Vercel printed). For an **apex** host, expect an **`A`/`ALIAS`** to Vercel's IP, **not** a `CNAME`. A mismatched target = Vercel will never go green. *Recovery:* `UPSERT` the record with the exact value from the Vercel dashboard ([[m3-domain]] Step 2).
 
 ### Section B — Domain serves HTTPS and the booking flow works
 - **B1** The custom domain serves the app over HTTPS with a valid cert:
@@ -54,7 +54,7 @@ Ask the student for: their **custom domain / host** (`book.yourdomain.com`), the
 - **B3** **Auth + booking still work on the custom domain (the decisive test):** on `https://book.yourdomain.com`, sign in, open a barber's page (`/barbers/[id]`), open the **booking pop-up**, pick a slot, and confirm the flow runs (Checkout opens if Stripe is wired). This proves the *same* app works at the *new* address — not just that the host serves a 200. *Recovery:* if auth fails on the custom domain but worked on `*.vercel.app`, check the Supabase **redirect/allowed URLs** include the new host.
 
 ### Section C — Stripe webhook points at the new domain (only if Stripe is live)
-- **C1** *(skip if Stripe isn't live)* In **Stripe → Developers → Webhooks**, the endpoint URL is `https://book.yourdomain.com/api/stripe/webhook` (path unchanged), and a test payment flips the **booking** `pending_payment → paid`. *Recovery:* update the endpoint URL in the Stripe dashboard ([[m3-custom-domain]] Step 4) — the Stripe MCP doesn't manage webhook endpoints. The webhook is the source of truth for recording a booking as paid, so a stale/404 URL = payments succeed but bookings never flip to `paid`. (Full sandbox→live switch: [[stripe-go-live]].)
+- **C1** *(skip if Stripe isn't live)* In **Stripe → Developers → Webhooks**, the endpoint URL is `https://book.yourdomain.com/api/stripe/webhook` (path unchanged), and a test payment flips the **booking** `pending_payment → paid`. *Recovery:* update the endpoint URL in the Stripe dashboard ([[m3-domain]] Step 4) — the Stripe MCP doesn't manage webhook endpoints. The webhook is the source of truth for recording a booking as paid, so a stale/404 URL = payments succeed but bookings never flip to `paid`. (Full sandbox→live switch: [[stripe-go-live]].)
 
 ## Reporting
 

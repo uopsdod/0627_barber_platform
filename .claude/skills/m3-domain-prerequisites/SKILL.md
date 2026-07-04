@@ -1,6 +1,6 @@
 ---
-name: m3-custom-domain-prerequisites
-description: 抽成制理髮師預約平台 Milestone 3 prerequisites — a LIGHTWEIGHT CARRYOVER CHECK (no new account setup) before binding a custom domain. Confirms the booking app is deployed and green on Vercel, the AWS API MCP / call_aws is connected and can reach Route 53 (same account from M0), and the student HAS a domain in hand and knows subdomain-vs-apex. If Stripe is live, flags that the webhook URL will need updating. Use when the student starts M3, or when m3-custom-domain / -checklist detects a missing carryover piece.
+name: m3-domain-prerequisites
+description: 抽成制理髮師預約平台 Milestone 3 prerequisites — a LIGHTWEIGHT CARRYOVER CHECK (no new account setup) before binding a custom domain. Confirms the booking app is deployed and green on Vercel, the AWS API MCP / call_aws is connected and can reach Route 53 (same account from M0), and the student HAS a domain in hand and knows subdomain-vs-apex. If Stripe is live, flags that the webhook URL will need updating. Use when the student starts M3, or when m3-domain / -checklist detects a missing carryover piece.
 ---
 
 # M3 Prerequisites — Vercel + Route 53 carryover check
@@ -17,7 +17,7 @@ It verifies four things: (1) the app is **deployed and green on Vercel**, (2) th
 
 ## When to load this skill
 
-- "M3 環境準備" / any time `m3-custom-domain` or `-checklist` detects a missing carryover piece (Vercel not green, `call_aws` can't reach Route 53, or no domain in hand).
+- "M3 環境準備" / any time `m3-domain` or `-checklist` detects a missing carryover piece (Vercel not green, `call_aws` can't reach Route 53, or no domain in hand).
 
 This is a carryover check, **not** a setup skill — there is no new account to register. Everything here was provisioned in M0 (Vercel + AWS) and built up through M2.
 
@@ -75,4 +75,4 @@ Anything missing → go back to that milestone first (Vercel deploy → M0/M1.2/
 
 ## Next step
 
-Return to `m3-custom-domain` Step 1.
+Return to `m3-domain` Step 1.

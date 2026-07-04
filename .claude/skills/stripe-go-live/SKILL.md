@@ -1,6 +1,6 @@
 ---
 name: stripe-go-live
-description: The sandbox→live cut-over checklist for Stripe on the 抽成制理髮師預約平台 — activate the Stripe account (phone + bank + business info), swap `pk_test_`/`sk_test_` for `pk_live_`/`sk_live_` in Vercel env, create a NEW live webhook endpoint on the custom domain (a new `whsec_`), redeploy, and smoke-test with a REAL card + refund. Use when the student says "go live", "上線收真錢", "切到 live mode", "switch Stripe to production", after M3 attaches the custom domain, or when a live payment fails. Simpler than a fixed-price product because our prices are dynamic — there are NO Price rows to re-create. Cross-ref [[m3-custom-domain]] and [[stripe-best-practice]].
+description: The sandbox→live cut-over checklist for Stripe on the 抽成制理髮師預約平台 — activate the Stripe account (phone + bank + business info), swap `pk_test_`/`sk_test_` for `pk_live_`/`sk_live_` in Vercel env, create a NEW live webhook endpoint on the custom domain (a new `whsec_`), redeploy, and smoke-test with a REAL card + refund. Use when the student says "go live", "上線收真錢", "切到 live mode", "switch Stripe to production", after M3 attaches the custom domain, or when a live payment fails. Simpler than a fixed-price product because our prices are dynamic — there are NO Price rows to re-create. Cross-ref [[m3-domain]] and [[stripe-best-practice]].
 ---
 
 # Stripe Go-Live (Barber Booking — sandbox → live)
@@ -60,7 +60,7 @@ Live keys exist but **return errors until the account is activated**. Activation
 The test-mode webhook endpoint **does not carry over** to live mode — and it points at the wrong URL. Create a fresh one in the live world, on the M3 custom domain.
 
 1. Dashboard (still in **live** mode) → Developers → **Webhooks** → **Add endpoint**.
-2. **Endpoint URL** = your **custom domain** + the route: `https://book.yourdomain.com/api/stripe/webhook` (the M3 domain, **not** the `.vercel.app` URL — see [[m3-custom-domain]]).
+2. **Endpoint URL** = your **custom domain** + the route: `https://book.yourdomain.com/api/stripe/webhook` (the M3 domain, **not** the `.vercel.app` URL — see [[m3-domain]]).
 3. **Events to send**: at minimum `checkout.session.completed` (the event M2.1's handler keys on).
 4. Save → open the new endpoint → reveal its **Signing secret** `whsec_…` (this is a **new, live** secret, different from both the test-dashboard secret and any `stripe listen` secret).
 5. Set `STRIPE_WEBHOOK_SECRET` = that live `whsec_…` in **Vercel env** (Production).
@@ -74,7 +74,7 @@ The test-mode webhook endpoint **does not carry over** to live mode — and it p
 
 Test cards **stop working in live mode** (`4242…` is declined). The only way to verify live is a real charge — so make it small and refund it immediately.
 
-1. On the **live m3-custom-domain site**, book a slot and pay with a **real card** (yours). Pick the cheapest service so the real charge is small.
+1. On the **live m3-domain site**, book a slot and pay with a **real card** (yours). Pick the cheapest service so the real charge is small.
 2. Verify the full path end-to-end:
    - Stripe dashboard (**live**) → Payments shows a **succeeded** charge for the **right amount** (e.g. NT$**500**, not NT$50,000 — TWD zero-decimal config, [[stripe-best-practice]] Rule 0).
    - Dashboard → Developers → Webhooks → your live endpoint → the `checkout.session.completed` delivery shows **200**.
@@ -121,8 +121,8 @@ Test cards **stop working in live mode** (`4242…` is declined). The only way t
 ## Cross-references
 
 - [[stripe-best-practice]] — the rules the live integration must already satisfy (currency-aware `unit_amount`, raw-body verify, idempotency, webhook secret, the webhook-records-`paid` model).
-- [[m3-custom-domain]] — attach the custom domain **first**; the live webhook endpoint URL must be that domain.
-- [[m3-custom-domain-prerequisites]] — flags that the Stripe webhook URL needs updating once the domain attaches.
+- [[m3-domain]] — attach the custom domain **first**; the live webhook endpoint URL must be that domain.
+- [[m3-domain-prerequisites]] — flags that the Stripe webhook URL needs updating once the domain attaches.
 - [[aws-secrets-best-practice]] — Stripe live keys go in **Vercel env**, not AWS.
 - [[m2.2-admin-to-seller-payment]] — the per-shop payout settlement a refund does **not** auto-reverse in v1.
 - [[stripe-mysite]] — a sibling project's live-mode cut-over checklist (same key-swap + dashboard-endpoint pattern).

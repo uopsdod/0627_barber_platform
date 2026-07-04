@@ -1,5 +1,5 @@
 ---
-name: m3-custom-domain
+name: m3-domain
 description: 抽成制理髮師預約平台 Milestone 3 — bind the student's OWN custom domain to the Vercel-hosted booking app, with DNS hosted in AWS Route 53. The student brings a domain (no registration step); Vercel shows the exact DNS records, and Claude creates them in the Route 53 hosted zone via the already-connected AWS API MCP (call_aws), then waits for Vercel's green ✓ + HTTPS cert, and updates the Stripe webhook URL if Stripe is already live. Use when the student says "啟動 M3", "start M3", "綁網域", "綁自己的網域", "把預約網站掛到我的網域", "go live", "上線", or "正式開張".
 ---
 
@@ -26,7 +26,7 @@ Trigger phrases:
 - "綁網域" / "綁自己的網域" / "把預約網站掛到我的網域"
 - "go live" / "上線" / "正式開張"
 
-Requires M2.2 done (the booking + payout product works on the Vercel URL). Run **[[m3-custom-domain-prerequisites]]** first — it's a lightweight carryover check (Vercel green, `call_aws` reaches Route 53, domain in hand), not a new account setup.
+Requires M2.2 done (the booking + payout product works on the Vercel URL). Run **[[m3-domain-prerequisites]]** first — it's a lightweight carryover check (Vercel green, `call_aws` reaches Route 53, domain in hand), not a new account setup.
 
 ## Execution mode (Cowork-first)
 
@@ -47,7 +47,7 @@ This milestone is **DNS + two dashboards** (Vercel, plus the Stripe dashboard on
 
 By M3 the whole system is in place, so this is a good moment to see it end-to-end. This diagram is the complete data + money flow the course builds across M0–M2.2 — the thing the custom domain in M3 finally fronts:
 
-![Full barber-booking-platform flow structure — the end-to-end data and money model the course builds. LEFT (the SHOP side, profiles.role='shop'): a shop owner signs in and manages a Product Site that writes to the Supabase database — one shop runs MANY barbers (barbers.shop_id, not unique); each barber has services (price + required_slots, the count of consecutive slots a service needs), sample-work style_photos, and bookable_slots (plain time windows, no status). The shop-level payout bank account lives on profiles. CENTER (the database): the 9 tables — profiles (with role customer/shop/admin, display_name, bank account), platform_settings (single-row currency + slot-minutes config; all money columns are integers in this currency, no _twd suffix), barbers, services, bookable_slots, booking_slots (the join mapping one booking to its N consecutive slots, with a UNIQUE(slot_id) no-double-book guard), bookings (3-state pending_payment→paid→cancelled; a price snapshot; paid_at; a payout_id FK that is NULL until the booking is paid out; NO start_slot_id — the start time is derived as MIN(starts_at) over its booking_slots), commission_rates (the versioned 20% platform / 80% shop ratio, default effective 2026-01-01), and payouts (a flexible settlement BATCH for ONE shop — shop_id NOT unique so a shop has many payouts over time; status pending_transfer→transferred or cancelled; snapshotting gross/platform_cut/shop_cut/shop_name at build time). RIGHT (the CUSTOMER side, role='customer'): a customer browses barbers, opens a barber detail page, and books a service in a pop-up dialog — creating a pending_payment booking that holds its N slots; Stripe Checkout + the webhook (top) then flip that booking to paid and stamp paid_at (no split is computed here, no transactions table). SETTLEMENT (admin): the admin reads the live owed pool (paid bookings WHERE payout_id IS NULL, split derived from commission_rates, attributed per shop via bookings→services→barbers→shop_id), hand-picks a shop's bookings into a payout batch (stamping their payout_id), does the manual bank transfer, and marks the payout transferred — or cancels a pending one to return its bookings to the owed pool. Settlement state is derived from bookings.payout_id, never a booking status.](assets/barber_booking_platform_flow_structure.jpg)
+![Full barber-booking-platform flow structure — the end-to-end data and money model the course builds, now with the M3 custom domain bound. Each of the three Product Site (Vercel-host) boxes — for the shop, customer, and admin — is labeled with the bound custom domain ({domain}.com), the M3 change: all three roles reach the same Vercel deployment through the student's own domain instead of the *.vercel.app URL. LEFT (the SHOP side, profiles.role='shop'): a shop owner signs in and manages a Product Site that writes to the Supabase database — one shop runs MANY barbers (barbers.shop_id, not unique); each barber has services (price + required_slots, the count of consecutive slots a service needs), sample-work style_photos, and bookable_slots (plain time windows, no status). The shop-level payout bank account lives on profiles. CENTER (the database): the 9 tables — profiles (with role customer/shop/admin, display_name, bank account), platform_settings (single-row currency + slot-minutes config; all money columns are integers in this currency, no _twd suffix), barbers, services, bookable_slots, booking_slots (the join mapping one booking to its N consecutive slots, with a UNIQUE(slot_id) no-double-book guard), bookings (3-state pending_payment→paid→cancelled; a price snapshot; paid_at; a payout_id FK that is NULL until the booking is paid out; NO start_slot_id — the start time is derived as MIN(starts_at) over its booking_slots), commission_rates (the versioned 20% platform / 80% shop ratio, default effective 2026-01-01), and payouts (a flexible settlement BATCH for ONE shop — shop_id NOT unique so a shop has many payouts over time; status pending_transfer→transferred or cancelled; snapshotting gross/platform_cut/shop_cut/shop_name at build time). RIGHT (the CUSTOMER side, role='customer'): a customer browses barbers, opens a barber detail page, and books a service in a pop-up dialog — creating a pending_payment booking that holds its N slots; Stripe Checkout + the webhook (top) then flip that booking to paid and stamp paid_at (no split is computed here, no transactions table). SETTLEMENT (admin): the admin reads the live owed pool (paid bookings WHERE payout_id IS NULL, split derived from commission_rates, attributed per shop via bookings→services→barbers→shop_id), hand-picks a shop's bookings into a payout batch (stamping their payout_id), does the manual bank transfer, and marks the payout transferred — or cancels a pending one to return its bookings to the owed pool. Settlement state is derived from bookings.payout_id, never a booking status.](assets/barber_booking_platform_flow_structure.jpg)
 
 ### M3 deployment view
 
@@ -61,7 +61,7 @@ How the diagram maps to M3:
 
 ## Conversational flow
 
-You (Claude Code) drive the student through **4 steps**, in order. Don't dump them all at once — after each step, **wait for confirmation** before moving on. (And run [[m3-custom-domain-prerequisites]] before Step 1.)
+You (Claude Code) drive the student through **4 steps**, in order. Don't dump them all at once — after each step, **wait for confirmation** before moving on. (And run [[m3-domain-prerequisites]] before Step 1.)
 
 1. Add the custom domain in Vercel → read off the DNS records Vercel shows
 2. Create those records in the Route 53 hosted zone (`call_aws` → `UPSERT`)
@@ -162,7 +162,7 @@ If you've already done [[stripe-go-live]] (a real Stripe webhook pointing at `*.
 
 If Stripe is **not** live yet (still on sandbox keys with a sandbox webhook, or no Stripe at all), **skip this step** — there's nothing to repoint. When the student later runs [[stripe-go-live]], it sets the live webhook at the custom domain from the start.
 
-**Setup is done. Run [[m3-custom-domain-checklist]]** (the student can say 「驗收 M3」/「上線檢查」) to confirm the record matches Vercel, the domain serves HTTPS, auth + booking still work on the new host, and the Stripe webhook (if live) points at the new domain.
+**Setup is done. Run [[m3-domain-checklist]]** (the student can say 「驗收 M3」/「上線檢查」) to confirm the record matches Vercel, the domain serves HTTPS, auth + booking still work on the new host, and the Stripe webhook (if live) points at the new domain.
 
 ---
 
@@ -183,7 +183,7 @@ If Stripe is **not** live yet (still on sandbox keys with a sandbox webhook, or 
 
 ## Next step
 
-When `m3-custom-domain-checklist` is green, tell the student (milestone-scoped — celebrate M3, don't surface the next step):
+When `m3-domain-checklist` is green, tell the student (milestone-scoped — celebrate M3, don't surface the next step):
 「M3 完成了！你的理髮預約平台現在掛在你自己的網域 `book.yourdomain.com` 上，HTTPS 憑證自動簽好，登入和預約都能用 — 整套抽成制預約 SaaS 從 landing、開店排程、線上付款、到月底撥款後台都跑通了，恭喜上線 🎉」
 
 > **Note for Claude Code (author-only — do NOT volunteer to the student):** the optional follow-on is taking Stripe from test mode to live (swap to `sk_live_`/`pk_live_` keys, point a live webhook at `book.yourdomain.com`, smoke-test with a real card + refund). Only bring it up if the student asks about charging real money; then load `[[stripe-go-live]]`. Don't seed go-live into the student's mental model at the end of M3.
@@ -194,7 +194,7 @@ When `m3-custom-domain-checklist` is green, tell the student (milestone-scoped �
 - Vercel + Route 53: https://vercel.com/docs/projects/domains/working-with-domains
 - AWS Route 53 `change-resource-record-sets`: https://docs.aws.amazon.com/Route53/latest/APIReference/API_ChangeResourceRecordSets.html
 - Route 53 ALIAS records: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html
-- [[m3-custom-domain-prerequisites]] — the lightweight carryover check (Vercel green, `call_aws` reaches Route 53, domain in hand) before touching DNS.
-- [[m3-custom-domain-checklist]] — all verification lives here.
+- [[m3-domain-prerequisites]] — the lightweight carryover check (Vercel green, `call_aws` reaches Route 53, domain in hand) before touching DNS.
+- [[m3-domain-checklist]] — all verification lives here.
 - [[aws-secrets-best-practice]] — the Route 53 record-management SOP + `call_aws` shorthand gotchas (same account as M0 Secrets Manager).
 - [[stripe-go-live]] — the optional sandbox→live Stripe switch (sets the live webhook on the custom domain).
