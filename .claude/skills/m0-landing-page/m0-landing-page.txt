@@ -210,6 +210,8 @@ Prompt """
   default auth.users; capture the chosen role in auth user metadata only). Those
   come in later milestones. Stick to landing page + role-tab auth + the
   role-aware /barbers placeholder shell.
+
+  note: the only routes are /, /login, and /barbers. Do not add /app, /dashboard, or any other route. Sign-in would go to /barbers page for both roles. 
 """
 
 WHY THIS PROMPT IS SHAPED THIS WAY: it pins the Novara-style marketplace

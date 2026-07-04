@@ -376,6 +376,8 @@ You should see one row per **owed** `paid` booking (those with `payout_id IS NUL
 
 **Then run `get_advisors` (security)** and read it correctly: there should be **NO `security_definer_view` ERROR** on `owed_bookings` (the `security_invoker = true` clears it). You **will** see WARNING-level findings that `anon`/`authenticated` can execute `build_payout` / `mark_payout_transferred` / `cancel_payout` / `is_admin` — those are **expected and safe** (the in-function `is_admin()` guard is the real control; the `revoke ... from anon` handles the write RPCs). Don't let the student mistake those WARNINGs for a break.
 
+**Then regenerate `src/integrations/supabase/types.ts`** (`generate_typescript_types`) so the new `payouts` row type, the `owed_bookings` view row, and the `build_payout` / `mark_payout_transferred` / `cancel_payout` RPC signatures exist **before** you write the `/admin/payouts` + `/shop/earnings` pages (Steps 2–4). Without this, every query/RPC call against the new objects is `never`-typed. ([[supabase-best-practice]] Rule 6 — the standard `apply_migration → get_advisors → generate_typescript_types → write UI` sequence.)
+
 ---
 
 ### Step 2 — Build the `/admin/payouts` builder (live owed list + filters + multi-select → build payout)
