@@ -15,7 +15,7 @@ This repo is structured like a **course playbook**: the `.claude/skills/` folder
 
 ### Where secrets live (two kinds, two homes)
 
-- **App-runtime secrets → Vercel environment variables** (Production scope): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL` + publishable key. Read by Next.js API routes at request time.
+- **App-runtime secrets → Vercel environment variables** (Production scope): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL` + publishable key. Read by Next.js API routes at request time.
 - **Operational / developer secrets → AWS Secrets Manager** (`barber-project/*` namespace): the **GitHub PAT** (`barber-project/github`) and any API key used during local development.
 - AWS is needed for **Route 53** (M3 DNS) regardless, so reusing the same account for Secrets Manager adds no new dependency. Supabase Vault was considered and rejected (see `aws-secrets-best-practice`).
 

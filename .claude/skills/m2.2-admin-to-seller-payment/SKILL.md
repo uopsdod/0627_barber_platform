@@ -38,7 +38,7 @@ Do NOT load this for M2.1 (that's the Stripe金流 — the webhook that flips a 
 | Part | Cowork mode | Pure-CLI mode |
 |---|---|---|
 | Supabase VIEW + TABLE + RLS + the RPCs | **Supabase MCP `apply_migration`** (preferred both modes) | same MCP call, or `supabase db push` with a migration file |
-| Front-end pages (`/admin/payouts`, `/shop/earnings`) | Lovable prompt → push to GitHub (token from Secrets Manager) → Vercel auto-deploys | edit code locally, `git push`, Vercel auto-deploys |
+| Front-end pages (`/admin/payouts`, `/shop/earnings`) | Claude Code edits the code in the repo → push to GitHub (token from Secrets Manager) → Vercel auto-deploys | edit code locally, `git push`, Vercel auto-deploys |
 | The "Build payout" / "Mark as transferred" / "Cancel" actions | each calls an **atomic RPC** (admin-only) | same |
 | Verification | Supabase MCP `execute_sql` + the live Vercel URL | `curl` + SQL editor |
 
@@ -382,7 +382,7 @@ You should see one row per **owed** `paid` booking (those with `payout_id IS NUL
 
 ### Step 2 — Build the `/admin/payouts` builder (live owed list + filters + multi-select → build payout)
 
-Paste this into Lovable (or have Claude Code edit the code directly and push). The page is **gated to `role='admin'` by a route guard AND by RLS** — both, so a non-admin can't reach the route and couldn't read the data even if they did (see the Access gate below for the per-scaffold guard).
+Have Claude Code build this page directly in the repo (edit the code and `git push`; from M1.1 on the UI is written in the repo, not Lovable). The page is **gated to `role='admin'` by a route guard AND by RLS** — both, so a non-admin can't reach the route and couldn't read the data even if they did (see the Access gate below for the per-scaffold guard).
 
 > Build an **admin-only** payout builder + ledger page at **`/admin/payouts`**.
 >
@@ -519,7 +519,7 @@ It verifies the owed-pool math (`price × rate = platform_cut + shop_cut`, sums 
 
 ## Expected duration
 
-30–50 minutes. Most of it is the two Lovable page builds (admin builder + shop earnings) and the one migration (VIEW + table + three RPCs); there is **no Stripe work**, so it's lighter than M2.1.
+30–50 minutes. Most of it is the two in-repo page builds (admin builder + shop earnings) and the one migration (VIEW + table + three RPCs); there is **no Stripe work**, so it's lighter than M2.1.
 
 ## Next step
 
